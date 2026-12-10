@@ -402,6 +402,7 @@
     div.innerHTML = `
       <h4>Empire</h4>
       ${empireRows}
+      <div class="legend-item"><span class="swatch" style="background:transparent;border:1.8px solid ${EMPIRE_COLORS.French};box-sizing:border-box;"></span>Zero recorded (French clergy)</div>
     `;
     return div;
   };
@@ -443,13 +444,13 @@
     },
   }).addTo(map);
 
-  // Keep explicitly zero-valued French records interactive but invisible.
+  // Keep explicitly zero-valued French records interactive as hollow circles.
   // A separate layer prevents them from coloring or moving visible clusters.
   map.createPane('zero-count-markers');
   map.getPane('zero-count-markers').style.zIndex = 590;
   const zeroMarkersLayer = L.layerGroup().addTo(map);
 
-  function isTransparentZero(p) {
+  function isOutlinedZero(p) {
     return p.source === 'French Clergy Dataset' &&
       String(p.count ?? '').trim() !== '' && Number(p.count) === 0 &&
       String(p.countLabel ?? '').trim() !== '' && Number(p.countLabel) === 0;
@@ -583,37 +584,43 @@
     markersLayer.clearLayers();
     zeroMarkersLayer.clearLayers();
     points.forEach(p => {
-      const transparentZero = isTransparentZero(p);
+      const outlinedZero = isOutlinedZero(p);
       const color = EMPIRE_COLORS[p.empire] || DEFAULT_COLOR;
       const radius = calcRadius(p.count);
       const size = radius * 2;
       const icon = L.divIcon({
-        html: `<div style="width:${size}px;height:${size}px;border-radius:50%;background:${color};opacity:0.70;border:1.2px solid rgba(255,255,255,0.1);box-sizing:border-box;"></div>`,
+        html: outlinedZero
+          ? `<div style="width:${size}px;height:${size}px;border-radius:50%;background:transparent;border:1.8px solid ${color};box-sizing:border-box;"></div>`
+          : `<div style="width:${size}px;height:${size}px;border-radius:50%;background:${color};opacity:0.70;border:1.2px solid rgba(255,255,255,0.1);box-sizing:border-box;"></div>`,
         className: 'point-marker-icon',
         iconSize: [size, size],
         iconAnchor: [radius, radius],
       });
       const marker = L.marker([p.lat, p.lon], {
         icon, empireColor: color,
-        ...(transparentZero ? { opacity: 0, pane: 'zero-count-markers' } : {}),
+        ...(outlinedZero ? { pane: 'zero-count-markers' } : {}),
       });
       marker.bindPopup(buildPopup(p, query), {
         maxWidth: 300,
         autoPan: false,
-        closeButton: false,
+        closeButton: outlinedZero,
         autoClose: true,
-        closeOnClick: false,
+        closeOnClick: outlinedZero,
       });
 
-      marker.on('mouseover', function() {
-        clearTimeout(_hoverCloseTimer);
-        this.openPopup();
-      });
+      // Outline markers use click/tap to open a persistent, closable popup.
+      // Keep the original hover behavior for all other markers.
+      if (!outlinedZero) {
+        marker.on('mouseover', function() {
+          clearTimeout(_hoverCloseTimer);
+          this.openPopup();
+        });
 
-      marker.on('mouseout', function() {
-        const m = this;
-        _hoverCloseTimer = setTimeout(() => m.closePopup(), 180);
-      });
+        marker.on('mouseout', function() {
+          const m = this;
+          _hoverCloseTimer = setTimeout(() => m.closePopup(), 180);
+        });
+      }
 
       marker.on('popupopen', function() {
         const popup = this.getPopup();
@@ -627,10 +634,12 @@
         // Remove previous listeners before re-adding to prevent accumulation
         if (popup._enterHandler) el.removeEventListener('mouseenter', popup._enterHandler);
         if (popup._leaveHandler) el.removeEventListener('mouseleave', popup._leaveHandler);
-        popup._enterHandler = () => clearTimeout(_hoverCloseTimer);
-        popup._leaveHandler = () => { _hoverCloseTimer = setTimeout(() => m.closePopup(), 180); };
-        el.addEventListener('mouseenter', popup._enterHandler);
-        el.addEventListener('mouseleave', popup._leaveHandler);
+        if (!outlinedZero) {
+          popup._enterHandler = () => clearTimeout(_hoverCloseTimer);
+          popup._leaveHandler = () => { _hoverCloseTimer = setTimeout(() => m.closePopup(), 180); };
+          el.addEventListener('mouseenter', popup._enterHandler);
+          el.addEventListener('mouseleave', popup._leaveHandler);
+        }
 
         // Reset only the specific properties we may have set previously
         const tip = el.querySelector('.leaflet-popup-tip-container');
@@ -663,7 +672,7 @@
         el.style.visibility = '';
       });
 
-      (transparentZero ? zeroMarkersLayer : markersLayer).addLayer(marker);
+      (outlinedZero ? zeroMarkersLayer : markersLayer).addLayer(marker);
     });
   }
 
