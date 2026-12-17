@@ -324,6 +324,7 @@
 
   const map = L.map('map', {
     zoomControl: true,
+    maxZoom: 19,
     maxBounds: WORLD_BOUNDS,
     maxBoundsViscosity: 1.0,
   }).setView([15, 10], 3);
@@ -366,7 +367,7 @@
   function makeBasemap(serviceId) {
     return L.tileLayer(
       `https://server.arcgisonline.com/ArcGIS/rest/services/${serviceId}/MapServer/tile/{z}/{y}/{x}`,
-      { attribution: 'Tiles &copy; Esri', maxNativeZoom: 13, maxZoom: 13, noWrap: true }
+      { attribution: 'Tiles &copy; Esri', maxNativeZoom: 19, maxZoom: 19, noWrap: true }
     );
   }
 
@@ -377,7 +378,7 @@
       L.esri.Vector.vectorTileLayer('abd999723d734c3f8cc2274bf2b6d22d', { pane: 'bm-base' }),
       L.tileLayer(
         'https://services.arcgisonline.com/arcgis/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}',
-        { pane: 'bm-hill', noWrap: true, attribution: 'Tiles &copy; Esri' }
+        { pane: 'bm-hill', noWrap: true, maxNativeZoom: 19, maxZoom: 19, attribution: 'Tiles &copy; Esri' }
       ),
       L.esri.Vector.vectorTileLayer('a57be56f4279434b9f400620e70a99f5', { pane: 'bm-bathy' }),
       L.esri.Vector.vectorTileLayer('34b03208322246b08665189c0fffab7b', { pane: 'bm-parch' }),
